@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Socket chat</title>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: #111b21;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    #chat-header {
+      background: #202c33;
+      padding: 0.6rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      border-bottom: 1px solid #2a3942;
+    }
+
+    #avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #00a884;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+
+    #chat-info {
+      flex: 1;
+    }
+
+    #chat-title {
+      color: #e9edef;
+      font-size: 1rem;
+      font-weight: 400;
+      margin-bottom: 2px;
+    }
+
+    #online-status {
+      color: #8696a0;
+      font-size: 0.8rem;
+    }
+
+    #online-count {
+      color: #00a884;
+      font-weight: 500;
+    }
+
+    /* Messages Container */
+    #messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1rem;
+      background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect fill="%23111b21" width="100" height="100"/><path d="M0 0L50 50M50 0L0 50M50 50L100 100M100 50L50 100" stroke="%23182229" stroke-width="0.5" opacity="0.1"/></svg>');
+      background-color: #0b141a;
+    }
+
+    #messages-container::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    #messages-container::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #messages-container::-webkit-scrollbar-thumb {
+      background: rgba(134, 150, 160, 0.3);
+      border-radius: 3px;
+    }
+
+    #messages-container::-webkit-scrollbar-thumb:hover {
+      background: rgba(134, 150, 160, 0.5);
+    }
+
+    #messages {
+      list-style-type: none;
+      max-width: 2000px;
+      margin: 0 auto;
+    }
+
+    #messages li {
+      margin-bottom: 0.5rem;
+      display: flex;
+      animation: messageSlideIn 0.2s ease-out;
+    }
+
+    @keyframes messageSlideIn {
+      from {
+        opacity: 0;
+        transform: scale(0.8);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .message-bubble {
+      max-width: 65%;
+      padding: 0.4rem 0.7rem 0.5rem 0.7rem;
+      border-radius: 8px;
+      position: relative;
+      box-shadow: 0 1px 0.5px rgba(0, 0, 0, 0.13);
+    }
+
+    .me .message-bubble {
+      background: #005c4b;
+      margin-left: auto;
+      border-bottom-right-radius: 0;
+    }
+
+    .other .message-bubble {
+      background: #202c33;
+      margin-right: auto;
+      border-bottom-left-radius: 0;
+    }
+
+    .system {
+      justify-content: center;
+    }
+
+    .system .message-bubble {
+      background: #182229;
+      max-width: 80%;
+      text-align: center;
+      border-radius: 8px;
+      padding: 0.4rem 0.8rem;
+      font-size: 0.8rem;
+      box-shadow: none;
+    }
+
+    .message-header {
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 0.2rem;
+    }
+
+    .me .message-header {
+      color: #8ecfbe;
+    }
+
+    .other .message-header {
+      color: #00a884;
+    }
+
+    .system .message-header {
+      color: #8696a0;
+    }
+
+    .message-text {
+      color: #e9edef;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      word-wrap: break-word;
+      margin-bottom: 0.2rem;
+    }
+
+    .system .message-text {
+      color: #8696a0;
+    }
+
+    .message-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.3rem;
+      font-size: 0.7rem;
+      color: #8696a0;
+      margin-top: 0.1rem;
+    }
+
+    .system .message-footer {
+      justify-content: center;
+      margin-top: 0.2rem;
+    }
+
+    .checkmark {
+      width: 16px;
+      height: 9px;
+    }
+
+    .me .checkmark {
+      color: #53bdeb;
+    }
+
+    /* Typing Indicator */
+    #typing-container {
+      padding: 0 1rem;
+      min-height: 1.5rem;
+      background: #0b141a;
+    }
+
+    #typing {
+      color: #00a884;
+      font-size: 0.85rem;
+      font-style: italic;
+    }
+
+    /* Message Input Form */
+    #form {
+      background: #202c33;
+      padding: 0.6rem 1rem;
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      border-top: 1px solid #2a3942;
+    }
+
+    #input {
+      flex: 1;
+      padding: 0.6rem 1rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      background: #2a3942;
+      color: #e9edef;
+    }
+
+    #input::placeholder {
+      color: #8696a0;
+    }
+
+    #input:focus {
+      background: #2a3942;
+    }
+
+    button {
+      width: 42px;
+      height: 42px;
+      background: #00a884;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    button:hover {
+      background: #06cf9c;
+    }
+
+    button:active {
+      background: #008f6f;
+    }
+
+    button svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* Username Modal */
+    #username-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    #username-modal.hidden {
+      display: none;
+    }
+
+    .modal-content {
+      background: #202c33;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      max-width: 400px;
+      width: 90%;
+      animation: modalSlideIn 0.3s ease-out;
+    }
+
+    @keyframes modalSlideIn {
+      from {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .modal-content h2 {
+      color: #00a884;
+      margin-bottom: 0.5rem;
+      font-size: 1.5rem;
+      text-align: center;
+    }
+
+    .modal-content p {
+      color: #8696a0;
+      margin-bottom: 1.5rem;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+
+    .modal-content input {
+      width: 100%;
+      padding: 0.9rem 1rem;
+      border: 2px solid #2a3942;
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 1.5rem;
+      outline: none;
+      background: #2a3942;
+      color: #e9edef;
+      transition: border-color 0.2s ease;
+    }
+
+    .modal-content input::placeholder {
+      color: #8696a0;
+    }
+
+    .modal-content input:focus {
+      border-color: #00a884;
+    }
+
+    .modal-content button {
+      width: 100%;
+      height: auto;
+      padding: 0.9rem;
+      background: #00a884;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .modal-content button:hover {
+      background: #06cf9c;
+    }
+
+    /* Responsive design */
+    @media (max-width: 768px) {
+      .message-bubble {
+        max-width: 80%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- Username Modal -->
+<div id="username-modal">
+  <div class="modal-content">
+    <h2>Welcome to My App</h2>
+    <p>Enter your name to start chatting</p>
+    <input id="username-input" type="text" placeholder="Your name" maxlength="20" />
+    <button id="join-btn">Continue</button>
+  </div>
+</div>
+
+<!-- Chat Header -->
+<div id="chat-header">
+  <div id="avatar">P</div>
+  <div id="chat-info">
+    <div id="chat-title">Group Chat</div>
+    <div id="online-status">
+      <span id="online-count">0</span> online
+    </div>
+  </div>
+</div>
+
+<!-- Messages Container -->
+<div id="messages-container">
+  <ul id="messages"></ul>
+</div>
+
+<!-- Typing Indicator -->
+<div id="typing-container">
+  <div id="typing"></div>
+</div>
+
+<!-- Message Form -->
+<form id="form">
+  <input id="input" autocomplete="off" placeholder="Type a message" />
+  <button type="submit">
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+    </svg>
+  </button>
+</form>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+
+  var socket = io();
+  var username = "";
+
+  var usernameModal = document.getElementById('username-modal');
+  var usernameInput = document.getElementById('username-input');
+  var joinBtn = document.getElementById('join-btn');
+  var form = document.getElementById('form');
+  var input = document.getElementById('input');
+  var messages = document.getElementById('messages');
+  var typingText = document.getElementById('typing');
+  var messagesContainer = document.getElementById('messages-container');
+  var onlineCount = document.getElementById('online-count');
+
+  // Join chat
+  joinBtn.addEventListener('click', function() {
+    username = usernameInput.value.trim();
+    if (username) {
+      socket.emit("new user", username);
+      usernameModal.classList.add('hidden');
+      input.focus();
+    }
+  });
+
+  // Allow Enter key to join
+  usernameInput.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+      joinBtn.click();
+    }
+  });
+
+  // Focus username input on load
+  usernameInput.focus();
+
+  // Send message
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    if (input.value.trim()) {
+      socket.emit('chat message', input.value);
+      input.value = '';
+    }
+  });
+
+  // Typing event
+  var typingTimer;
+  input.addEventListener("input", function() {
+    socket.emit("typing");
+    clearTimeout(typingTimer);
+  });
+
+  // Update online count
+  socket.on('online count', function(count) {
+    onlineCount.textContent = count;
+  });
+
+  // Receive messages
+  socket.on('chat message', function(data) {
+
+    var item = document.createElement('li');
+    var bubble = document.createElement('div');
+    bubble.className = 'message-bubble';
+
+    if (data.username === "System") {
+      item.classList.add("system");
+      bubble.innerHTML = `
+        <div class="message-text">${data.message}</div>
+        <div class="message-footer">
+          <span>${data.time}</span>
+        </div>
+      `;
+    }
+    else if (data.username === username) {
+      item.classList.add("me");
+      bubble.innerHTML = `
+        <div class="message-text">${data.message}</div>
+        <div class="message-footer">
+          <span>${data.time}</span>
+          <svg class="checkmark" viewBox="0 0 16 11" fill="currentColor">
+            <path d="M11.071.653a.5.5 0 00-.707 0L5.5 5.518 2.136 2.154a.5.5 0 00-.707.707l3.718 3.718a.5.5 0 00.707 0l5.217-5.218a.5.5 0 000-.708zM14.5.653a.5.5 0 00-.707 0L9.5 4.946l-.646-.646a.5.5 0 10-.707.707l1 1a.5.5 0 00.707 0l4.646-4.646a.5.5 0 000-.708z"/>
+          </svg>
+        </div>
+      `;
+    } else {
+      item.classList.add("other");
+      bubble.innerHTML = `
+        <div class="message-header">${data.username}</div>
+        <div class="message-text">${data.message}</div>
+        <div class="message-footer">
+          <span>${data.time}</span>
+        </div>
+      `;
+    }
+
+    item.appendChild(bubble);
+    messages.appendChild(item);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+  });
+
+  // Typing indicator
+  var typingTimeout;
+  socket.on("typing", function(user) {
+    typingText.innerText = user + " is typing...";
+
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+      typingText.innerText = "";
+    }, 1000);
+  });
+
+</script>
+
+</body>
+</html>
